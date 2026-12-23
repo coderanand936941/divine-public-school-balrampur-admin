@@ -1,0 +1,619 @@
+rules_version = '2';
+
+// =============================================================================
+// Divine Public School Balrampur — Unified Cloud Firestore Security Rules
+// Firebase Project: chat-7c5d9
+// Portals: Main Website + Parents Page, Student Portal, Admin Portal
+//
+// NOTE: Prototype rules — review and test in the Firebase Local Emulator Suite
+// against your live portal queries before deploying to production.
+// =============================================================================
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // -------------------------------------------------------------------------
+    // Core Auth & Role Helper Functions
+    // -------------------------------------------------------------------------
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isOwner(uid) {
+      return isSignedIn() && request.auth.uid == uid;
+    }
+
+    function currentUserRole() {
+      return get(/databases/$(database)/documents/users/$(request.auth.uid)).data.get('role', '');
+    }
+
+    function isAdmin() {
+      return isSignedIn() && (
+        ('admin' in request.auth.token && request.auth.token.admin == true) ||
+        exists(/databases/$(database)/documents/admins/$(request.auth.uid)) ||
+        (exists(/databases/$(database)/documents/users/$(request.auth.uid)) &&
+          currentUserRole() == 'admin')
+      );
+    }
+
+    function isTeacher() {
+      return isSignedIn() && (
+        isAdmin() ||
+        (exists(/databases/$(database)/documents/users/$(request.auth.uid)) &&
+          currentUserRole() == 'teacher')
+      );
+    }
+
+    function isLinkedStudentOrParent(data) {
+      return isSignedIn() && (
+        data.get('studentUid', '') == request.auth.uid ||
+        data.get('parentUid', '') == request.auth.uid
+      );
+    }
+
+    // -------------------------------------------------------------------------
+    // Type, Length, Format & Bounds Validation Helpers
+    // -------------------------------------------------------------------------
+
+    function isStringLen(val, minLen, maxLen) {
+      return val is string && val.size() >= minLen && val.size() <= maxLen;
+    }
+
+    function isOptionalStringLen(data, field, maxLen) {
+      return !(field in data) || data[field] == null || isStringLen(data[field], 0, maxLen);
+    }
+
+    function isOptionalEmail(data, field) {
+      return !(field in data) || data[field] == null || data[field] == '' ||
+        (isStringLen(data[field], 5, 160) &&
+          data[field].matches('^[^@\\s]+@[^@\\s]+\\.[^@\\s]+$'));
+    }
+
+    function isPhone(val) {
+      return isStringLen(val, 7, 20) &&
+        val.matches('^[0-9+\\-()\\s]{7,20}$');
+    }
+
+    function isOptionalPhone(data, field) {
+      return !(field in data) || data[field] == null || data[field] == '' ||
+        isPhone(data[field]);
+    }
+
+    function isOptionalHttpsUrl(data, field, maxLen) {
+      return !(field in data) || data[field] == null || data[field] == '' ||
+        (isStringLen(data[field], 8, maxLen) &&
+          data[field].matches('^https://.*'));
+    }
+
+    function isOptionalTimestamp(data, field) {
+      return !(field in data) || data[field] == null || data[field] is timestamp;
+    }
+
+    function isOptionalBool(data, field) {
+      return !(field in data) || data[field] == null || data[field] is bool;
+    }
+
+    function isOptionalNumberRange(data, field, minVal, maxVal) {
+      return !(field in data) || data[field] == null ||
+        ((data[field] is int || data[field] is float) &&
+          data[field] >= minVal && data[field] <= maxVal);
+    }
+
+    function hasValidKeyCount(data, minKeys, maxKeys) {
+      return data.keys().size() >= minKeys && data.keys().size() <= maxKeys;
+    }
+
+    function isValidOptionalParentUidBinding(data) {
+      return !( 'parentUid' in data ) || data.parentUid == null ||
+        (isSignedIn() && data.parentUid == request.auth.uid);
+    }
+
+    function isValidDateLike(val) {
+      return val is timestamp || isStringLen(val, 4, 40);
+    }
+
+    // -------------------------------------------------------------------------
+    // Domain Validators (reused across create and update)
+    // -------------------------------------------------------------------------
+
+    function isValidUserFields(data, pathUid) {
+      return hasValidKeyCount(data, 1, 25) &&
+        (!( 'uid' in data ) || (data.uid is string && data.uid == pathUid)) &&
+        (!( 'role' in data ) || data.role in ['admin', 'teacher', 'student', 'parent']) &&
+        isOptionalStringLen(data, 'email', 160) &&
+        isOptionalStringLen(data, 'displayName', 120) &&
+        isOptionalPhone(data, 'phone') &&
+        isOptionalHttpsUrl(data, 'photoURL', 1000) &&
+        isOptionalStringLen(data, 'className', 40) &&
+        isOptionalStringLen(data, 'section', 20) &&
+        isOptionalStringLen(data, 'rollNo', 30) &&
+        isOptionalStringLen(data, 'admissionNo', 40) &&
+        isOptionalStringLen(data, 'studentId', 128) &&
+        isOptionalStringLen(data, 'parentUid', 128) &&
+        isOptionalTimestamp(data, 'createdAt') &&
+        isOptionalTimestamp(data, 'updatedAt') &&
+        isOptionalTimestamp(data, 'lastLoginAt');
+    }
+
+    function isValidUserSelfCreate(data, pathUid) {
+      return isValidUserFields(data, pathUid) &&
+        data.keys().hasAll(['uid', 'role', 'email', 'displayName']) &&
+        data.uid == pathUid &&
+        data.role in ['student', 'parent'] &&
+        isStringLen(data.email, 5, 160) &&
+        data.email.matches('^[^@\\s]+@[^@\\s]+\\.[^@\\s]+$') &&
+        isStringLen(data.displayName, 0, 120) &&
+        !('isAdmin' in data) &&
+        !('permissions' in data) &&
+        !('claims' in data) &&
+        !('customClaims' in data);
+    }
+
+    function isValidUserSelfUpdate(newData, oldData, pathUid) {
+      return isValidUserFields(newData, pathUid) &&
+        newData.role == oldData.role &&
+        newData.uid == oldData.uid &&
+        !newData.diff(oldData).affectedKeys().hasAny([
+          'role', 'uid', 'isAdmin', 'permissions', 'claims', 'customClaims', 'createdAt'
+        ]);
+    }
+
+    function isValidNotice(data) {
+      return hasValidKeyCount(data, 1, 25) &&
+        data.keys().hasAll(['title']) &&
+        isStringLen(data.title, 1, 200) &&
+        isOptionalStringLen(data, 'body', 10000) &&
+        isOptionalStringLen(data, 'content', 10000) &&
+        isOptionalStringLen(data, 'description', 10000) &&
+        isOptionalStringLen(data, 'message', 10000) &&
+        isOptionalStringLen(data, 'category', 80) &&
+        isOptionalStringLen(data, 'audience', 80) &&
+        isOptionalStringLen(data, 'targetClass', 60) &&
+        isOptionalStringLen(data, 'authorName', 120) &&
+        isOptionalStringLen(data, 'authorUid', 128) &&
+        isOptionalHttpsUrl(data, 'attachmentUrl', 1000) &&
+        isOptionalBool(data, 'isPublic') &&
+        isOptionalBool(data, 'pinned') &&
+        isOptionalTimestamp(data, 'date') &&
+        isOptionalTimestamp(data, 'createdAt') &&
+        isOptionalTimestamp(data, 'updatedAt');
+    }
+
+    function isValidEvent(data) {
+      return hasValidKeyCount(data, 1, 25) &&
+        data.keys().hasAll(['title']) &&
+        isStringLen(data.title, 1, 200) &&
+        isOptionalStringLen(data, 'description', 5000) &&
+        isOptionalStringLen(data, 'location', 200) &&
+        isOptionalStringLen(data, 'category', 80) &&
+        isOptionalHttpsUrl(data, 'imageUrl', 1000) &&
+        isOptionalTimestamp(data, 'createdAt') &&
+        isOptionalTimestamp(data, 'updatedAt') &&
+        (!( 'date' in data ) || data.date == null || isValidDateLike(data.date)) &&
+        (!( 'startDate' in data ) || data.startDate == null || isValidDateLike(data.startDate)) &&
+        (!( 'endDate' in data ) || data.endDate == null || isValidDateLike(data.endDate));
+    }
+
+    function isValidTeacher(data) {
+      return hasValidKeyCount(data, 1, 20) &&
+        data.keys().hasAll(['name']) &&
+        isStringLen(data.name, 1, 120) &&
+        isOptionalStringLen(data, 'subject', 120) &&
+        isOptionalStringLen(data, 'subjects', 200) &&
+        isOptionalStringLen(data, 'designation', 120) &&
+        isOptionalStringLen(data, 'qualification', 200) &&
+        isOptionalStringLen(data, 'experience', 80) &&
+        isOptionalStringLen(data, 'department', 120) &&
+        isOptionalStringLen(data, 'bio', 2000) &&
+        isOptionalHttpsUrl(data, 'photoUrl', 1000) &&
+        isOptionalHttpsUrl(data, 'photoURL', 1000) &&
+        isOptionalNumberRange(data, 'order', 0, 10000) &&
+        isOptionalTimestamp(data, 'createdAt') &&
+        isOptionalTimestamp(data, 'updatedAt');
+    }
+
+    function isValidGalleryItem(data) {
+      return hasValidKeyCount(data, 1, 20) &&
+        isOptionalStringLen(data, 'title', 200) &&
+        isOptionalStringLen(data, 'caption', 500) &&
+        isOptionalStringLen(data, 'description', 1000) &&
+        isOptionalStringLen(data, 'category', 80) &&
+        isOptionalStringLen(data, 'album', 100) &&
+        isOptionalHttpsUrl(data, 'imageUrl', 1000) &&
+        isOptionalHttpsUrl(data, 'url', 1000) &&
+        isOptionalHttpsUrl(data, 'thumbnailUrl', 1000) &&
+        isOptionalTimestamp(data, 'createdAt') &&
+        isOptionalTimestamp(data, 'updatedAt');
+    }
+
+    function isValidStudent(data) {
+      return hasValidKeyCount(data, 1, 35) &&
+        isOptionalStringLen(data, 'uid', 128) &&
+        isOptionalStringLen(data, 'parentUid', 128) &&
+        isOptionalStringLen(data, 'name', 120) &&
+        isOptionalStringLen(data, 'fullName', 120) &&
+        isOptionalStringLen(data, 'studentName', 120) &&
+        isOptionalStringLen(data, 'parentName', 120) &&
+        isOptionalStringLen(data, 'className', 40) &&
+        isOptionalStringLen(data, 'section', 20) &&
+        isOptionalStringLen(data, 'rollNo', 30) &&
+        isOptionalStringLen(data, 'admissionNo', 40) &&
+        isOptionalPhone(data, 'phone') &&
+        isOptionalEmail(data, 'email') &&
+        isOptionalStringLen(data, 'address', 300) &&
+        isOptionalStringLen(data, 'status', 40) &&
+        isOptionalHttpsUrl(data, 'photoURL', 1000) &&
+        isOptionalTimestamp(data, 'createdAt') &&
+        isOptionalTimestamp(data, 'updatedAt');
+    }
+
+    function isValidAdmissionCreate(data) {
+      return hasValidKeyCount(data, 5, 16) &&
+        data.keys().hasAll(['studentName', 'parentName', 'phone', 'classApplied', 'status']) &&
+        data.keys().hasOnly([
+          'studentName', 'parentName', 'phone', 'classApplied', 'status',
+          'email', 'message', 'address', 'previousSchool', 'dob', 'gender',
+          'academicYear', 'source', 'relation', 'alternatePhone', 'createdAt'
+        ]) &&
+        data.status == 'pending' &&
+        isStringLen(data.studentName, 2, 120) &&
+        isStringLen(data.parentName, 2, 120) &&
+        isPhone(data.phone) &&
+        isStringLen(data.classApplied, 1, 40) &&
+        isOptionalEmail(data, 'email') &&
+        isOptionalStringLen(data, 'message', 2000) &&
+        isOptionalStringLen(data, 'address', 300) &&
+        isOptionalStringLen(data, 'previousSchool', 160) &&
+        (!( 'dob' in data ) || data.dob == null || isValidDateLike(data.dob)) &&
+        isOptionalStringLen(data, 'gender', 30) &&
+        isOptionalStringLen(data, 'academicYear', 30) &&
+        isOptionalStringLen(data, 'source', 60) &&
+        isOptionalStringLen(data, 'relation', 40) &&
+        isOptionalPhone(data, 'alternatePhone') &&
+        isOptionalTimestamp(data, 'createdAt');
+    }
+
+    function isValidHomework(data) {
+      return hasValidKeyCount(data, 1, 25) &&
+        data.keys().hasAll(['title']) &&
+        isStringLen(data.title, 1, 200) &&
+        isOptionalStringLen(data, 'description', 10000) &&
+        isOptionalStringLen(data, 'instructions', 10000) &&
+        isOptionalStringLen(data, 'subject', 80) &&
+        isOptionalStringLen(data, 'className', 40) &&
+        isOptionalStringLen(data, 'section', 20) &&
+        isOptionalStringLen(data, 'teacherUid', 128) &&
+        isOptionalStringLen(data, 'teacherName', 120) &&
+        isOptionalHttpsUrl(data, 'attachmentUrl', 1000) &&
+        (!( 'dueDate' in data ) || data.dueDate == null || isValidDateLike(data.dueDate)) &&
+        isOptionalTimestamp(data, 'createdAt') &&
+        isOptionalTimestamp(data, 'updatedAt');
+    }
+
+    function isValidSubmissionBase(data) {
+      return hasValidKeyCount(data, 3, 25) &&
+        data.keys().hasAll(['homeworkId', 'studentUid', 'status']) &&
+        isStringLen(data.homeworkId, 1, 128) &&
+        isStringLen(data.studentUid, 1, 128) &&
+        isStringLen(data.status, 1, 40) &&
+        isOptionalStringLen(data, 'parentUid', 128) &&
+        isOptionalStringLen(data, 'studentName', 120) &&
+        isOptionalStringLen(data, 'className', 40) &&
+        isOptionalStringLen(data, 'section', 20) &&
+        isOptionalStringLen(data, 'answerText', 5000) &&
+        isOptionalHttpsUrl(data, 'link', 1000) &&
+        isOptionalHttpsUrl(data, 'attachmentUrl', 1000) &&
+        isOptionalHttpsUrl(data, 'fileUrl', 1000) &&
+        isOptionalStringLen(data, 'fileName', 200) &&
+        isOptionalStringLen(data, 'grade', 20) &&
+        isOptionalStringLen(data, 'feedback', 2000) &&
+        isOptionalStringLen(data, 'teacherFeedback', 2000) &&
+        isOptionalStringLen(data, 'remarks', 2000) &&
+        isOptionalStringLen(data, 'gradedBy', 128) &&
+        isOptionalNumberRange(data, 'marks', 0, 1000) &&
+        isOptionalNumberRange(data, 'score', 0, 1000) &&
+        isOptionalNumberRange(data, 'maxMarks', 0, 1000) &&
+        isOptionalTimestamp(data, 'submittedAt') &&
+        isOptionalTimestamp(data, 'gradedAt') &&
+        isOptionalTimestamp(data, 'reviewedAt') &&
+        isOptionalTimestamp(data, 'createdAt') &&
+        isOptionalTimestamp(data, 'updatedAt');
+    }
+
+    function isValidStudentSubmissionCreate(data) {
+      return isValidSubmissionBase(data) &&
+        data.studentUid == request.auth.uid &&
+        data.status == 'submitted' &&
+        !('marks' in data) &&
+        !('score' in data) &&
+        !('maxMarks' in data) &&
+        !('grade' in data) &&
+        !('feedback' in data) &&
+        !('teacherFeedback' in data) &&
+        !('remarks' in data) &&
+        !('gradedBy' in data) &&
+        !('gradedAt' in data) &&
+        !('reviewedAt' in data);
+    }
+
+    function isValidStudentSubmissionUpdate(newData, oldData) {
+      return isValidSubmissionBase(newData) &&
+        oldData.get('studentUid', '') == request.auth.uid &&
+        oldData.get('status', '') == 'submitted' &&
+        newData.studentUid == oldData.studentUid &&
+        newData.homeworkId == oldData.homeworkId &&
+        newData.status == 'submitted' &&
+        !newData.diff(oldData).affectedKeys().hasAny([
+          'studentUid', 'homeworkId', 'status', 'marks', 'score', 'maxMarks',
+          'grade', 'feedback', 'teacherFeedback', 'remarks', 'gradedBy',
+          'gradedAt', 'reviewedAt', 'createdAt'
+        ]);
+    }
+
+    function isValidAttendance(data) {
+      return hasValidKeyCount(data, 1, 25) &&
+        isOptionalStringLen(data, 'studentUid', 128) &&
+        isOptionalStringLen(data, 'parentUid', 128) &&
+        isOptionalStringLen(data, 'studentId', 128) &&
+        isOptionalStringLen(data, 'studentName', 120) &&
+        isOptionalStringLen(data, 'className', 40) &&
+        isOptionalStringLen(data, 'section', 20) &&
+        isOptionalStringLen(data, 'status', 30) &&
+        isOptionalStringLen(data, 'remarks', 500) &&
+        isOptionalStringLen(data, 'markedBy', 128) &&
+        (!( 'date' in data ) || data.date == null || isValidDateLike(data.date)) &&
+        isOptionalTimestamp(data, 'createdAt') &&
+        isOptionalTimestamp(data, 'updatedAt');
+    }
+
+    function isValidResult(data) {
+      return hasValidKeyCount(data, 1, 35) &&
+        isOptionalStringLen(data, 'studentUid', 128) &&
+        isOptionalStringLen(data, 'parentUid', 128) &&
+        isOptionalStringLen(data, 'studentId', 128) &&
+        isOptionalStringLen(data, 'studentName', 120) &&
+        isOptionalStringLen(data, 'className', 40) &&
+        isOptionalStringLen(data, 'section', 20) &&
+        isOptionalStringLen(data, 'examName', 120) &&
+        isOptionalStringLen(data, 'term', 60) &&
+        isOptionalStringLen(data, 'academicYear', 30) &&
+        isOptionalStringLen(data, 'subject', 80) &&
+        isOptionalStringLen(data, 'grade', 20) &&
+        isOptionalStringLen(data, 'remarks', 1000) &&
+        isOptionalNumberRange(data, 'marks', 0, 10000) &&
+        isOptionalNumberRange(data, 'totalMarks', 0, 10000) &&
+        isOptionalNumberRange(data, 'maxMarks', 0, 10000) &&
+        isOptionalNumberRange(data, 'percentage', 0, 100) &&
+        (!( 'subjects' in data ) || data.subjects == null ||
+          (data.subjects is list && data.subjects.size() <= 30) ||
+          (data.subjects is map && data.subjects.keys().size() <= 30)) &&
+        isOptionalTimestamp(data, 'publishedAt') &&
+        isOptionalTimestamp(data, 'createdAt') &&
+        isOptionalTimestamp(data, 'updatedAt');
+    }
+
+    function isValidFee(data) {
+      return hasValidKeyCount(data, 1, 30) &&
+        isOptionalStringLen(data, 'studentUid', 128) &&
+        isOptionalStringLen(data, 'parentUid', 128) &&
+        isOptionalStringLen(data, 'studentId', 128) &&
+        isOptionalStringLen(data, 'studentName', 120) &&
+        isOptionalStringLen(data, 'className', 40) &&
+        isOptionalStringLen(data, 'section', 20) &&
+        isOptionalStringLen(data, 'title', 160) &&
+        isOptionalStringLen(data, 'month', 40) &&
+        isOptionalStringLen(data, 'academicYear', 30) &&
+        isOptionalStringLen(data, 'status', 40) &&
+        isOptionalStringLen(data, 'receiptNo', 80) &&
+        isOptionalStringLen(data, 'paymentMode', 60) &&
+        isOptionalStringLen(data, 'remarks', 1000) &&
+        isOptionalNumberRange(data, 'amount', 0, 10000000) &&
+        isOptionalNumberRange(data, 'paidAmount', 0, 10000000) &&
+        isOptionalNumberRange(data, 'dueAmount', 0, 10000000) &&
+        (!( 'dueDate' in data ) || data.dueDate == null || isValidDateLike(data.dueDate)) &&
+        (!( 'paidAt' in data ) || data.paidAt == null || isValidDateLike(data.paidAt)) &&
+        isOptionalTimestamp(data, 'createdAt') &&
+        isOptionalTimestamp(data, 'updatedAt');
+    }
+
+    function isValidMaterial(data) {
+      return hasValidKeyCount(data, 1, 25) &&
+        data.keys().hasAll(['title']) &&
+        isStringLen(data.title, 1, 200) &&
+        isOptionalStringLen(data, 'description', 5000) &&
+        isOptionalStringLen(data, 'subject', 80) &&
+        isOptionalStringLen(data, 'className', 40) &&
+        isOptionalStringLen(data, 'section', 20) &&
+        isOptionalStringLen(data, 'type', 40) &&
+        isOptionalStringLen(data, 'teacherUid', 128) &&
+        isOptionalStringLen(data, 'teacherName', 120) &&
+        isOptionalHttpsUrl(data, 'fileUrl', 1000) &&
+        isOptionalHttpsUrl(data, 'url', 1000) &&
+        isOptionalHttpsUrl(data, 'link', 1000) &&
+        isOptionalTimestamp(data, 'createdAt') &&
+        isOptionalTimestamp(data, 'updatedAt');
+    }
+
+    function isValidPtmRequestCreate(data) {
+      return hasValidKeyCount(data, 5, 16) &&
+        data.keys().hasAll(['parentName', 'studentName', 'phone', 'preferredDate', 'status']) &&
+        data.keys().hasOnly([
+          'parentName', 'studentName', 'phone', 'preferredDate', 'status',
+          'parentUid', 'studentClass', 'className', 'section', 'preferredTime',
+          'timeSlot', 'reason', 'message', 'teacherName', 'email', 'createdAt'
+        ]) &&
+        data.status == 'requested' &&
+        isStringLen(data.parentName, 2, 120) &&
+        isStringLen(data.studentName, 2, 120) &&
+        isPhone(data.phone) &&
+        isValidDateLike(data.preferredDate) &&
+        isValidOptionalParentUidBinding(data) &&
+        isOptionalStringLen(data, 'studentClass', 40) &&
+        isOptionalStringLen(data, 'className', 40) &&
+        isOptionalStringLen(data, 'section', 20) &&
+        isOptionalStringLen(data, 'preferredTime', 40) &&
+        isOptionalStringLen(data, 'timeSlot', 40) &&
+        isOptionalStringLen(data, 'reason', 1000) &&
+        isOptionalStringLen(data, 'message', 1000) &&
+        isOptionalStringLen(data, 'teacherName', 120) &&
+        isOptionalEmail(data, 'email') &&
+        isOptionalTimestamp(data, 'createdAt');
+    }
+
+    function isValidFeedbackCreate(data) {
+      return hasValidKeyCount(data, 4, 11) &&
+        data.keys().hasAll(['name', 'message', 'category', 'status']) &&
+        data.keys().hasOnly([
+          'name', 'message', 'category', 'status',
+          'email', 'phone', 'rating', 'studentName', 'className', 'parentUid', 'createdAt'
+        ]) &&
+        data.status == 'new' &&
+        isStringLen(data.name, 2, 120) &&
+        isStringLen(data.message, 5, 2000) &&
+        isStringLen(data.category, 2, 60) &&
+        isOptionalEmail(data, 'email') &&
+        isOptionalPhone(data, 'phone') &&
+        isOptionalNumberRange(data, 'rating', 1, 5) &&
+        isOptionalStringLen(data, 'studentName', 120) &&
+        isOptionalStringLen(data, 'className', 40) &&
+        isValidOptionalParentUidBinding(data) &&
+        isOptionalTimestamp(data, 'createdAt');
+    }
+
+    // -------------------------------------------------------------------------
+    // Collection Rules
+    // -------------------------------------------------------------------------
+
+    // Admin bootstrap collection — managed ONLY via Firebase Console / Admin SDK.
+    match /admins/{uid} {
+      allow read: if isOwner(uid) || isAdmin();
+      allow write: if false;
+    }
+
+    // User profile documents — tight read, no self-escalation on role/uid.
+    match /users/{uid} {
+      allow read: if isOwner(uid) || isAdmin();
+      allow create: if (isAdmin() && isValidUserFields(request.resource.data, uid)) ||
+        (isOwner(uid) && isValidUserSelfCreate(request.resource.data, uid));
+      allow update: if (isAdmin() && isValidUserFields(request.resource.data, uid)) ||
+        (isOwner(uid) && isValidUserSelfUpdate(request.resource.data, resource.data, uid));
+      allow delete: if isAdmin();
+    }
+
+    // Public school settings (timings, contact info, announcements metadata).
+    match /settings/{docId} {
+      allow read: if true;
+      allow create, update: if isAdmin() && hasValidKeyCount(request.resource.data, 1, 60);
+      allow delete: if isAdmin();
+    }
+
+    // Notices — public notices readable by all (query with where('isPublic', '==', true)
+    // for unauthenticated clients); internal notices readable by signed-in users.
+    match /notices/{noticeId} {
+      allow read: if resource.data.get('isPublic', false) == true || isSignedIn();
+      allow create, update: if isTeacher() && isValidNotice(request.resource.data);
+      allow delete: if isTeacher();
+    }
+
+    // School events — public read, admin write.
+    match /events/{eventId} {
+      allow read: if true;
+      allow create, update: if isAdmin() && isValidEvent(request.resource.data);
+      allow delete: if isAdmin();
+    }
+
+    // Faculty directory — public read (do NOT store private PII here!), admin write.
+    match /teachers/{teacherId} {
+      allow read: if true;
+      allow create, update: if isAdmin() && isValidTeacher(request.resource.data);
+      allow delete: if isAdmin();
+    }
+
+    // School gallery — public read, admin write.
+    match /gallery/{itemId} {
+      allow read: if true;
+      allow create, update: if isAdmin() && isValidGalleryItem(request.resource.data);
+      allow delete: if isAdmin();
+    }
+
+    // Student records — teachers, linked student, or linked parent can read; admin writes.
+    match /students/{studentId} {
+      allow read: if isTeacher() || (isSignedIn() && (
+        resource.data.get('uid', '') == request.auth.uid ||
+        resource.data.get('parentUid', '') == request.auth.uid
+      ));
+      allow create, update: if isAdmin() && isValidStudent(request.resource.data);
+      allow delete: if isAdmin();
+    }
+
+    // Public admission inquiry form — strict create validation, admin-only management.
+    match /admissions/{inquiryId} {
+      allow create: if isValidAdmissionCreate(request.resource.data);
+      allow read, update, delete: if isAdmin();
+    }
+
+    // Homework assignments — signed-in read, teacher write.
+    match /homework/{hwId} {
+      allow read: if isSignedIn();
+      allow create, update: if isTeacher() && isValidHomework(request.resource.data);
+      allow delete: if isTeacher();
+    }
+
+    // Student homework submissions — teacher or owning student/parent can read.
+    // Students can create/update only while status remains 'submitted' and cannot alter grading fields.
+    match /submissions/{subId} {
+      allow read: if isTeacher() || isLinkedStudentOrParent(resource.data);
+      allow create: if isSignedIn() && isValidStudentSubmissionCreate(request.resource.data);
+      allow update: if (isTeacher() && isValidSubmissionBase(request.resource.data)) ||
+        (isSignedIn() && isValidStudentSubmissionUpdate(request.resource.data, resource.data));
+      allow delete: if isAdmin();
+    }
+
+    // Attendance records — teacher or linked student/parent can read; teacher writes.
+    match /attendance/{recordId} {
+      allow read: if isTeacher() || isLinkedStudentOrParent(resource.data);
+      allow create, update: if isTeacher() && isValidAttendance(request.resource.data);
+      allow delete: if isTeacher();
+    }
+
+    // Exam results — teacher or linked student/parent can read; teacher writes.
+    match /results/{resultId} {
+      allow read: if isTeacher() || isLinkedStudentOrParent(resource.data);
+      allow create, update: if isTeacher() && isValidResult(request.resource.data);
+      allow delete: if isTeacher();
+    }
+
+    // Fee records — admin or linked student/parent can read; admin writes (no teacher access).
+    match /fees/{feeId} {
+      allow read: if isAdmin() || isLinkedStudentOrParent(resource.data);
+      allow create, update: if isAdmin() && isValidFee(request.resource.data);
+      allow delete: if isAdmin();
+    }
+
+    // Study materials — signed-in read, teacher write.
+    match /materials/{materialId} {
+      allow read: if isSignedIn();
+      allow create, update: if isTeacher() && isValidMaterial(request.resource.data);
+      allow delete: if isTeacher();
+    }
+
+    // Parent-Teacher Meeting (PTM) requests — public/parent create with strict validation.
+    match /ptmRequests/{reqId} {
+      allow create: if isValidPtmRequestCreate(request.resource.data);
+      allow read: if isAdmin() || (isSignedIn() && resource.data.get('parentUid', '') == request.auth.uid);
+      allow update, delete: if isAdmin();
+    }
+
+    // Public/parent feedback box — strict create validation, admin-only management.
+    match /feedbacks/{feedbackId} {
+      allow create: if isValidFeedbackCreate(request.resource.data);
+      allow read, update, delete: if isAdmin();
+    }
+
+    // Default deny catch-all for all unmatched collections/subcollections.
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}
