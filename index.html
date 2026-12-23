@@ -1,0 +1,956 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Admin Command Center — Divine Public School, Balrampur (UP)</title>
+  <link rel="stylesheet" href="./shared/styles.css" />
+</head>
+<body class="portal-body">
+
+  <!-- ADMIN AUTH GATE -->
+  <div class="auth-screen" id="adminAuthScreen">
+    <div class="auth-card">
+      <div class="flex items-center justify-between gap-1 mb-2">
+        <a href="https://coderanand936941.github.io/divine-public-school-balrampur/" target="_blank" rel="noopener" class="brand">
+          <div class="brand-crest" style="width:42px;height:42px;font-size:1rem;">DPS</div>
+          <div>
+            <div class="brand-name" style="font-size:1rem;">Admin Command Center</div>
+            <div class="brand-sub">Divine Public School · Balrampur</div>
+          </div>
+        </a>
+        <a href="https://coderanand936941.github.io/divine-public-school-balrampur/" target="_blank" rel="noopener" class="text-xs text-gold">← Main Site</a>
+      </div>
+
+      <span class="badge badge-gold mt-2">Any Email / Google Allowed</span>
+      <h1 class="font-display mt-1" style="font-size:1.75rem;">Admin Sign In</h1>
+      <p class="text-sm text-muted">Kisi bhi email ya Google account se login / register karein. Admin permissions ke liye apne UID ko Firestore <code class="font-mono" style="color:var(--gold-300);">admins/{uid}</code> mein add karein.</p>
+
+      <div class="auth-tabs">
+        <button type="button" class="auth-tab active" data-adm-tab="login">Sign In</button>
+        <button type="button" class="auth-tab" data-adm-tab="signup">Create Account</button>
+      </div>
+
+      <form id="adminLoginForm" class="form-grid" style="grid-template-columns:1fr;">
+        <div class="form-group" id="admNameGroup" style="display:none;">
+          <label class="form-label">Full Name</label>
+          <input class="form-control" id="admFullName" placeholder="Your Name" />
+        </div>
+        <div class="form-group">
+          <label class="form-label">Email Address (Any Email)</label>
+          <input class="form-control" id="admEmail" type="email" required placeholder="yourname@gmail.com" />
+        </div>
+        <div class="form-group">
+          <label class="form-label">Password</label>
+          <input class="form-control" id="admPass" type="password" required minlength="6" placeholder="••••••••" />
+        </div>
+        <button type="submit" class="btn btn-gold" id="admAuthSubmitBtn" style="width:100%;">Sign In to Admin Panel →</button>
+        <button type="button" class="btn btn-ghost" id="admGoogleBtn" style="width:100%;">Continue with Google</button>
+      </form>
+
+      <div class="divider"></div>
+      <button type="button" class="btn btn-teal" id="admDemoBtn" style="width:100%;">👁️ Preview Admin Dashboard (Demo Mode)</button>
+      <p class="text-xs text-muted mt-2" style="text-align:center;margin-bottom:0;">
+        First-time Admin? Sign in, copy your UID, and add it to Firestore <code class="font-mono" style="color:var(--gold-300);">admins/{uid}</code>.
+      </p>
+    </div>
+  </div>
+
+  <!-- ADMIN PORTAL SHELL -->
+  <div class="portal-shell" id="adminPortalShell" style="display:none;">
+    <aside class="portal-sidebar" id="adminSidebar">
+      <a href="https://coderanand936941.github.io/divine-public-school-balrampur/" target="_blank" rel="noopener" class="brand">
+        <div class="brand-crest" style="width:40px;height:40px;font-size:0.95rem;">DPS</div>
+        <div>
+          <div class="brand-name" style="font-size:0.96rem;">Admin Portal</div>
+          <div class="brand-sub">Command Center</div>
+        </div>
+      </a>
+
+      <nav class="sidebar-nav" aria-label="Admin sections">
+        <button type="button" class="sidebar-btn active" data-pane="overview"><span class="sb-icon">📊</span> Overview</button>
+        <button type="button" class="sidebar-btn" data-pane="students"><span class="sb-icon">🎓</span> Students</button>
+        <button type="button" class="sidebar-btn" data-pane="teachers"><span class="sb-icon">👨‍🏫</span> Faculty</button>
+        <button type="button" class="sidebar-btn" data-pane="notices"><span class="sb-icon">📢</span> Notices & Events</button>
+        <button type="button" class="sidebar-btn" data-pane="admissions"><span class="sb-icon">🗂️</span> Admissions</button>
+        <button type="button" class="sidebar-btn" data-pane="homework"><span class="sb-icon">📝</span> Homework & Notes</button>
+        <button type="button" class="sidebar-btn" data-pane="attendance"><span class="sb-icon">📅</span> Attendance</button>
+        <button type="button" class="sidebar-btn" data-pane="results"><span class="sb-icon">🏆</span> Exam Results</button>
+        <button type="button" class="sidebar-btn" data-pane="fees"><span class="sb-icon">💳</span> Fees & Receipts</button>
+        <button type="button" class="sidebar-btn" data-pane="parents"><span class="sb-icon">💬</span> PTM & Feedback</button>
+        <button type="button" class="sidebar-btn" data-pane="settings"><span class="sb-icon">⚙️</span> School & Firebase</button>
+      </nav>
+
+      <div class="sidebar-footer">
+        <a href="https://coderanand936941.github.io/divine-public-school-balrampur/" target="_blank" rel="noopener" class="btn btn-ghost btn-sm" style="width:100%;">← Main Website ↗</a>
+        <a href="https://coderanand936941.github.io/divine-public-school-balrampur/parents.html" target="_blank" rel="noopener" class="btn btn-ghost btn-sm" style="width:100%;">👨‍👩‍👧 Parents Page ↗</a>
+        <a href="https://coderanand936941.github.io/divine-public-school-balrampur/student/" target="_blank" rel="noopener" class="btn btn-ghost btn-sm" style="width:100%;">🎓 Student Portal ↗</a>
+        <button type="button" class="btn btn-danger btn-sm" id="admLogoutBtn" style="width:100%;">Sign Out</button>
+      </div>
+    </aside>
+
+    <div class="portal-main">
+      <header class="portal-topbar">
+        <div class="flex items-center gap-1">
+          <button type="button" class="dps-icon-btn portal-mobile-btn" id="admMobileNavBtn">☰</button>
+          <div>
+            <strong id="admTopTitle" style="font-size:1.05rem;">Command Overview</strong>
+            <div class="text-xs text-muted">Divine Public School, Balrampur · Unified Firestore (`chat-7c5d9`)</div>
+          </div>
+        </div>
+        <div class="flex items-center gap-1">
+          <span class="badge badge-gold" id="admRoleBadge">Preview Mode</span>
+          <button type="button" class="btn btn-teal btn-sm" id="admRefreshBtn">↻ Refresh</button>
+        </div>
+      </header>
+
+      <main class="portal-content">
+        <div class="status-banner" id="admStatusBanner">
+          <span>Demo Preview Mode — changes save locally in browser. Sign in with an Admin account (`admins/{uid}`) to write live to Cloud Firestore.</span>
+        </div>
+
+        <!-- 1. OVERVIEW -->
+        <section class="portal-pane active" data-pane-view="overview">
+          <div class="grid-4 mb-3">
+            <div class="kpi-card"><div><div class="kpi-value" id="akpiStudents">0</div><div class="kpi-label">Registered Students</div></div><div class="kpi-icon">🎓</div></div>
+            <div class="kpi-card"><div><div class="kpi-value" id="akpiAdmissions">0</div><div class="kpi-label">Admission Inquiries</div></div><div class="kpi-icon" style="color:var(--gold-300);">🗂️</div></div>
+            <div class="kpi-card"><div><div class="kpi-value" id="akpiFees">₹0</div><div class="kpi-label">Collected Fees</div></div><div class="kpi-icon" style="color:var(--emerald);">💳</div></div>
+            <div class="kpi-card"><div><div class="kpi-value" id="akpiFeedback">0</div><div class="kpi-label">PTM & Feedbacks</div></div><div class="kpi-icon" style="color:var(--teal-400);">💬</div></div>
+          </div>
+
+          <div class="grid-2">
+            <!-- Real 3D Ecosystem Network Orb -->
+            <div class="card-dark">
+              <div class="flex items-center justify-between mb-1">
+                <h2 class="font-display" style="margin:0;">3D School Ecosystem Core</h2>
+                <span class="badge badge-teal">Three.js Live</span>
+              </div>
+              <p class="text-xs text-muted">Visualizing unified Main Website, Parents Page, Student Portal & Admin Database links.</p>
+              <div id="adminEco3d" style="width:100%;height:260px;border-radius:16px;background:radial-gradient(circle,rgba(60,203,185,0.14),rgba(5,12,26,0.75));border:1px solid rgba(217,168,78,0.2);"></div>
+            </div>
+
+            <div class="card-dark">
+              <h2 class="font-display mb-2">Quick Actions</h2>
+              <div class="grid-2" style="gap:0.8rem;">
+                <button type="button" class="btn btn-gold" data-jump="notices">＋ Publish Notice</button>
+                <button type="button" class="btn btn-teal" data-jump="students">＋ Add Student</button>
+                <button type="button" class="btn btn-ghost" data-jump="homework">＋ Assign Homework</button>
+                <button type="button" class="btn btn-ghost" data-jump="results">＋ Publish Result</button>
+                <button type="button" class="btn btn-ghost" data-jump="fees">＋ Issue Fee</button>
+                <button type="button" class="btn btn-ghost" data-jump="settings">⚡ Seed Firestore</button>
+              </div>
+              <div class="divider"></div>
+              <h3 class="font-display" style="font-size:1.1rem;margin-bottom:0.5rem;">Latest Admission Inquiries</h3>
+              <div id="ovRecentAdm" class="text-sm text-muted"></div>
+            </div>
+          </div>
+        </section>
+
+        <!-- 2. STUDENTS -->
+        <section class="portal-pane" data-pane-view="students">
+          <div class="flex justify-between items-center flex-wrap gap-1 mb-2">
+            <h2 class="font-display" style="margin:0;">Student Directory</h2>
+            <button type="button" class="btn btn-gold btn-sm" id="addStudentBtn">＋ Add New Student</button>
+          </div>
+          <div class="table-wrap">
+            <table class="dps-table">
+              <thead><tr><th>Roll No.</th><th>Name</th><th>Class</th><th>Parent</th><th>Phone</th><th>Linked UID</th><th>Action</th></tr></thead>
+              <tbody id="admStudentsBody"></tbody>
+            </table>
+          </div>
+        </section>
+
+        <!-- 3. TEACHERS -->
+        <section class="portal-pane" data-pane-view="teachers">
+          <div class="flex justify-between items-center flex-wrap gap-1 mb-2">
+            <h2 class="font-display" style="margin:0;">Faculty Directory</h2>
+            <button type="button" class="btn btn-gold btn-sm" id="addTeacherBtn">＋ Add Faculty Member</button>
+          </div>
+          <div class="grid-3" id="admTeachersGrid"></div>
+        </section>
+
+        <!-- 4. NOTICES & EVENTS -->
+        <section class="portal-pane" data-pane-view="notices">
+          <div class="grid-2" style="align-items:start;">
+            <div class="card-dark">
+              <div class="flex justify-between items-center mb-2">
+                <h2 class="font-display" style="margin:0;">Notices & Circulars</h2>
+                <button type="button" class="btn btn-gold btn-sm" id="addNoticeBtn">＋ Post Notice</button>
+              </div>
+              <div id="admNoticesList" style="display:flex;flex-direction:column;gap:0.75rem;"></div>
+            </div>
+            <div class="card-dark">
+              <div class="flex justify-between items-center mb-2">
+                <h2 class="font-display" style="margin:0;">School Events</h2>
+                <button type="button" class="btn btn-teal btn-sm" id="addEventBtn">＋ Add Event</button>
+              </div>
+              <div id="admEventsList" style="display:flex;flex-direction:column;gap:0.75rem;"></div>
+            </div>
+          </div>
+        </section>
+
+        <!-- 5. ADMISSIONS -->
+        <section class="portal-pane" data-pane-view="admissions">
+          <h2 class="font-display mb-2">Online Admission Inquiries</h2>
+          <div class="table-wrap">
+            <table class="dps-table">
+              <thead><tr><th>Student</th><th>Parent</th><th>Phone</th><th>Class</th><th>Message / Prev School</th><th>Status</th><th>Action</th></tr></thead>
+              <tbody id="admInquiriesBody"></tbody>
+            </table>
+          </div>
+        </section>
+
+        <!-- 6. HOMEWORK & E-LIBRARY -->
+        <section class="portal-pane" data-pane-view="homework">
+          <div class="grid-2" style="align-items:start;">
+            <div class="card-dark">
+              <div class="flex justify-between items-center mb-2">
+                <h2 class="font-display" style="margin:0;">Homework Assignments</h2>
+                <button type="button" class="btn btn-gold btn-sm" id="addHwBtn">＋ Assign</button>
+              </div>
+              <div id="admHwList" style="display:flex;flex-direction:column;gap:0.75rem;"></div>
+            </div>
+            <div class="card-dark">
+              <div class="flex justify-between items-center mb-2">
+                <h2 class="font-display" style="margin:0;">E-Library Materials</h2>
+                <button type="button" class="btn btn-teal btn-sm" id="addMatBtn">＋ Add Note</button>
+              </div>
+              <div id="admMatList" style="display:flex;flex-direction:column;gap:0.75rem;"></div>
+            </div>
+          </div>
+        </section>
+
+        <!-- 7. ATTENDANCE -->
+        <section class="portal-pane" data-pane-view="attendance">
+          <div class="card-dark mb-3">
+            <h2 class="font-display mb-2">Mark Daily Attendance</h2>
+            <form id="markAttForm" class="form-grid" style="grid-template-columns:repeat(4,1fr);align-items:end;">
+              <div class="form-group"><label class="form-label">Student Name</label><input class="form-control" id="attStuName" required placeholder="Aarav Verma" /></div>
+              <div class="form-group"><label class="form-label">Student UID (optional)</label><input class="form-control" id="attStuUid" placeholder="Firebase UID" /></div>
+              <div class="form-group"><label class="form-label">Date</label><input class="form-control" id="attDate" type="date" required /></div>
+              <div class="form-group"><label class="form-label">Status</label><select class="form-control" id="attStatus"><option>Present</option><option>Absent</option><option>Late</option></select></div>
+              <div class="form-group full"><button type="submit" class="btn btn-teal">Save Attendance Record</button></div>
+            </form>
+          </div>
+          <div class="table-wrap">
+            <table class="dps-table">
+              <thead><tr><th>Date</th><th>Student</th><th>Class</th><th>Status</th><th>Action</th></tr></thead>
+              <tbody id="admAttBody"></tbody>
+            </table>
+          </div>
+        </section>
+
+        <!-- 8. RESULTS -->
+        <section class="portal-pane" data-pane-view="results">
+          <div class="flex justify-between items-center flex-wrap gap-1 mb-2">
+            <h2 class="font-display" style="margin:0;">Exam Results Manager</h2>
+            <button type="button" class="btn btn-gold btn-sm" id="addResultBtn">＋ Publish Result</button>
+          </div>
+          <div class="grid-2" id="admResultsGrid"></div>
+        </section>
+
+        <!-- 9. FEES -->
+        <section class="portal-pane" data-pane-view="fees">
+          <div class="flex justify-between items-center flex-wrap gap-1 mb-2">
+            <h2 class="font-display" style="margin:0;">Fee Invoices & Receipts</h2>
+            <button type="button" class="btn btn-gold btn-sm" id="addFeeBtn">＋ Issue Fee Invoice</button>
+          </div>
+          <div class="table-wrap">
+            <table class="dps-table">
+              <thead><tr><th>Student</th><th>Title</th><th>Amount</th><th>Due Date</th><th>Receipt</th><th>Status</th><th>Action</th></tr></thead>
+              <tbody id="admFeesBody"></tbody>
+            </table>
+          </div>
+        </section>
+
+        <!-- 10. PTM & FEEDBACK -->
+        <section class="portal-pane" data-pane-view="parents">
+          <div class="grid-2" style="align-items:start;">
+            <div class="card-dark">
+              <h2 class="font-display mb-2">PTM Slot Requests</h2>
+              <div id="admPtmList" style="display:flex;flex-direction:column;gap:0.75rem;"></div>
+            </div>
+            <div class="card-dark">
+              <h2 class="font-display mb-2">Parent Feedback Box</h2>
+              <div id="admFbList" style="display:flex;flex-direction:column;gap:0.75rem;"></div>
+            </div>
+          </div>
+        </section>
+
+        <!-- 11. SETTINGS & FIREBASE -->
+        <section class="portal-pane" data-pane-view="settings">
+          <div class="grid-2" style="align-items:start;">
+            <div class="card-dark">
+              <h2 class="font-display mb-2">School Profile Settings</h2>
+              <p class="text-xs text-muted mb-2">Changes here update the Main Website, Parents Page & Student Portal live.</p>
+              <form id="schoolSettingsForm" class="form-grid" style="grid-template-columns:1fr;">
+                <div class="form-group"><label class="form-label">School Name</label><input class="form-control" id="setName" required /></div>
+                <div class="form-group"><label class="form-label">Address</label><input class="form-control" id="setAddr" required /></div>
+                <div class="grid-2" style="gap:0.8rem;">
+                  <div class="form-group"><label class="form-label">Phone</label><input class="form-control" id="setPhone" /></div>
+                  <div class="form-group"><label class="form-label">Email</label><input class="form-control" id="setEmail" /></div>
+                </div>
+                <div class="grid-2" style="gap:0.8rem;">
+                  <div class="form-group"><label class="form-label">UDISE Code</label><input class="form-control" id="setUdise" /></div>
+                  <div class="form-group"><label class="form-label">Principal Name</label><input class="form-control" id="setPrincipal" /></div>
+                </div>
+                <div class="form-group"><label class="form-label">Principal Message</label><textarea class="form-control" id="setPrincipalMsg"></textarea></div>
+                <button type="submit" class="btn btn-gold">Save Settings to Firebase</button>
+              </form>
+            </div>
+
+            <div class="card-dark">
+              <h2 class="font-display mb-2">Firebase Admin Setup & Seed</h2>
+              <p class="text-sm text-muted">Project ID: <code class="font-mono text-gold">chat-7c5d9</code><br />
+                Shared Config File: <code class="font-mono text-gold">shared/firebase-config.js</code><br />
+                Unified Rules File: <code class="font-mono text-gold">firestore.rules</code></p>
+
+              <div class="form-group mt-2">
+                <label class="form-label">Your Current Signed-In Firebase UID</label>
+                <div class="flex gap-1">
+                  <input class="form-control font-mono text-xs" id="admMyUid" readonly />
+                  <button type="button" class="btn btn-ghost btn-sm" id="copyAdmUidBtn">Copy</button>
+                </div>
+                <p class="text-xs text-muted mt-1">Admin banane ke liye Firebase Console → Firestore → Collection <code class="font-mono">admins</code> → Document ID = aapka UID → Field <code class="font-mono">role: "admin"</code> add karein.</p>
+              </div>
+
+              <div class="divider"></div>
+              <h3 class="font-display" style="font-size:1.15rem;">One-Click Database Seeder</h3>
+              <p class="text-xs text-muted">Populate sample Notices, Events, Teachers, Gallery, Students, Homework, Attendance, Results, Fees & E-Library directly into Firestore (`chat-7c5d9`).</p>
+              <button type="button" class="btn btn-teal" id="seedFirestoreBtn" style="width:100%;">⚡ Seed Sample Data to Firestore</button>
+            </div>
+          </div>
+        </section>
+      </main>
+    </div>
+  </div>
+
+  <script type="module">
+    import { mountAdminEcosystem3D } from "./shared/three-scenes.js";
+    import {
+      initAuthWatcher, signInEmail, signUpEmail, signInGoogle, signOutUser, formatFirebaseError
+    } from "./shared/firebase-config.js";
+    import {
+      getSchoolSettings, saveSchoolSettings, listCollection, createRecord,
+      updateRecord, deleteRecord, seedAllSampleDataToFirestore
+    } from "./shared/data-store.js";
+    import { escapeHtml, formatCurrency, showToast, openModal, closeModal } from "./shared/ui.js";
+
+    let admAuthMode = "login";
+    let isDemo = false;
+    let isAdminUser = false;
+    let currentUser = null;
+    let ecoMounted = false;
+
+    const allowFallback = () => isDemo || !isAdminUser;
+
+    // Auth Tabs (Sign In / Create Account — ANY email allowed)
+    document.querySelectorAll("[data-adm-tab]").forEach((tab) => {
+      tab.addEventListener("click", () => {
+        admAuthMode = tab.dataset.admTab;
+        document.querySelectorAll("[data-adm-tab]").forEach((t) => t.classList.remove("active"));
+        tab.classList.add("active");
+        const isSignup = admAuthMode === "signup";
+        document.getElementById("admNameGroup").style.display = isSignup ? "flex" : "none";
+        document.getElementById("admAuthSubmitBtn").textContent = isSignup ? "Create Account & Enter →" : "Sign In to Admin Panel →";
+      });
+    });
+
+    // Login / Register
+    document.getElementById("adminLoginForm").addEventListener("submit", async (e) => {
+      e.preventDefault();
+      try {
+        const email = document.getElementById("admEmail").value;
+        const pass = document.getElementById("admPass").value;
+        if (admAuthMode === "signup") {
+          await signUpEmail({
+            email,
+            password: pass,
+            displayName: document.getElementById("admFullName").value || email.split("@")[0],
+            role: "student"
+          });
+          showToast("Account created! Admin access ke liye apna UID copy karke Firestore admins/{uid} mein add karein.", "success", 5800);
+        } else {
+          await signInEmail(email, pass);
+          showToast("Signed in!", "success");
+        }
+      } catch (err) {
+        showToast(formatFirebaseError(err), "error", 5200);
+      }
+    });
+
+    document.getElementById("admGoogleBtn").addEventListener("click", async () => {
+      try {
+        await signInGoogle("student");
+        showToast("Signed in with Google!", "success");
+      } catch (err) {
+        showToast(formatFirebaseError(err), "error", 5200);
+      }
+    });
+
+    document.getElementById("admDemoBtn").addEventListener("click", () => {
+      isDemo = true;
+      showPortal();
+    });
+
+    document.getElementById("admLogoutBtn").addEventListener("click", async () => {
+      isDemo = false;
+      isAdminUser = false;
+      if (currentUser) await signOutUser();
+      document.getElementById("adminPortalShell").style.display = "none";
+      document.getElementById("adminAuthScreen").style.display = "grid";
+      showToast("Signed out.", "info");
+    });
+
+    // Navigation
+    function switchPane(pane) {
+      document.querySelectorAll(".sidebar-btn").forEach((b) => b.classList.toggle("active", b.dataset.pane === pane));
+      document.querySelectorAll(".portal-pane").forEach((p) => p.classList.toggle("active", p.dataset.paneView === pane));
+      document.getElementById("admTopTitle").textContent =
+        document.querySelector(`.sidebar-btn[data-pane="${pane}"]`)?.textContent.trim().replace(/^[^\s]+\s*/, "") || "Admin";
+      document.getElementById("adminSidebar").classList.remove("is-open");
+    }
+    document.querySelectorAll(".sidebar-btn").forEach((b) => b.addEventListener("click", () => switchPane(b.dataset.pane)));
+    document.querySelectorAll("[data-jump]").forEach((b) => b.addEventListener("click", () => switchPane(b.dataset.jump)));
+    document.getElementById("admMobileNavBtn").addEventListener("click", () => document.getElementById("adminSidebar").classList.toggle("is-open"));
+    document.getElementById("admRefreshBtn").addEventListener("click", () => loadAllAdminData());
+    document.getElementById("attDate").value = new Date().toISOString().slice(0, 10);
+
+    function showPortal() {
+      document.getElementById("adminAuthScreen").style.display = "none";
+      document.getElementById("adminPortalShell").style.display = "grid";
+      if (!ecoMounted) {
+        ecoMounted = true;
+        mountAdminEcosystem3D(document.getElementById("adminEco3d"));
+      }
+      loadAllAdminData();
+    }
+
+    async function loadAllAdminData() {
+      const banner = document.getElementById("admStatusBanner");
+      const badge = document.getElementById("admRoleBadge");
+      document.getElementById("admMyUid").value = currentUser?.uid || "Not signed in";
+
+      if (isAdminUser && currentUser) {
+        banner.classList.add("is-live");
+        banner.innerHTML = `<span>Verified Admin Live Mode — <strong>${escapeHtml(currentUser.email)}</strong> connected to Cloud Firestore <code>chat-7c5d9</code>.</span>`;
+        badge.textContent = "Live Admin";
+        badge.className = "badge badge-green";
+      } else if (currentUser) {
+        banner.classList.remove("is-live");
+        banner.innerHTML = `<span>Signed in as <strong>${escapeHtml(currentUser.email)}</strong> (koi bhi email allowed!). Live Firestore write ke liye apna UID copy karke Firebase Console → Firestore → <code>admins/${escapeHtml(currentUser.uid)}</code> add karein.</span><button type="button" class="btn btn-gold btn-sm" id="bannerCopyUidBtn">Copy UID</button>`;
+        document.getElementById("bannerCopyUidBtn")?.addEventListener("click", async () => {
+          await navigator.clipboard.writeText(currentUser.uid);
+          showToast("UID copied! Add it to Firestore admins collection.", "success");
+        });
+        badge.textContent = "Activate Admin UID";
+        badge.className = "badge badge-amber";
+      } else {
+        banner.classList.remove("is-live");
+        badge.textContent = "Demo Preview";
+        badge.className = "badge badge-gold";
+      }
+
+      const [settingsRes, studentsRes, teachersRes, noticesRes, eventsRes, admRes, hwRes, matRes, attRes, resRes, feesRes, ptmRes, fbRes] = await Promise.all([
+        getSchoolSettings(),
+        listCollection("students", { max: 50 }),
+        listCollection("teachers", { max: 30 }),
+        listCollection("notices", { max: 30 }),
+        listCollection("events", { max: 20 }),
+        listCollection("admissions", { max: 50 }),
+        listCollection("homework", { max: 30 }),
+        listCollection("materials", { max: 30 }),
+        listCollection("attendance", { max: 40 }),
+        listCollection("results", { max: 30 }),
+        listCollection("fees", { max: 40 }),
+        listCollection("ptmRequests", { max: 40 }),
+        listCollection("feedbacks", { max: 40 })
+      ]);
+
+      // KPIs
+      document.getElementById("akpiStudents").textContent = String(studentsRes.items.length);
+      document.getElementById("akpiAdmissions").textContent = String(admRes.items.length);
+      const paidSum = feesRes.items.filter((f) => f.status === "Paid").reduce((a, f) => a + Number(f.amount || 0), 0);
+      document.getElementById("akpiFees").textContent = formatCurrency(paidSum);
+      document.getElementById("akpiFeedback").textContent = String(ptmRes.items.length + fbRes.items.length);
+
+      document.getElementById("ovRecentAdm").innerHTML = admRes.items.slice(0, 3).map((a) => `
+        <div class="flex justify-between items-center" style="padding:0.5rem 0;border-bottom:1px solid rgba(255,255,255,0.06);">
+          <span><strong>${escapeHtml(a.studentName)}</strong> (${escapeHtml(a.classApplied)})</span>
+          <span class="badge ${a.status === "pending" ? "badge-amber" : "badge-green"}">${escapeHtml(a.status)}</span>
+        </div>
+      `).join("") || "No inquiries yet.";
+
+      // Students table
+      document.getElementById("admStudentsBody").innerHTML = studentsRes.items.map((s) => `
+        <tr>
+          <td class="font-mono">${escapeHtml(s.rollNo || "—")}</td>
+          <td><strong>${escapeHtml(s.name)}</strong></td>
+          <td>${escapeHtml(s.className || "—")} ${escapeHtml(s.section || "")}</td>
+          <td>${escapeHtml(s.parentName || s.fatherName || "—")}</td>
+          <td>${escapeHtml(s.phone || "—")}</td>
+          <td class="font-mono text-xs">${escapeHtml(s.uid ? s.uid.slice(0, 8) + "…" : "Unlinked")}</td>
+          <td><button type="button" class="btn btn-danger btn-sm" data-del="students:${escapeHtml(s.id)}">Delete</button></td>
+        </tr>
+      `).join("");
+
+      // Teachers
+      document.getElementById("admTeachersGrid").innerHTML = teachersRes.items.map((t) => `
+        <div class="card-dark">
+          <span class="badge badge-gold mb-1">${escapeHtml(t.designation || "Faculty")}</span>
+          <h3 class="font-display" style="font-size:1.2rem;">${escapeHtml(t.name)}</h3>
+          <div class="text-sm text-gold">${escapeHtml(t.subject || "")}</div>
+          <p class="text-xs text-muted mt-1">${escapeHtml(t.qualification || "")} · ${escapeHtml(t.experience || "")}</p>
+          <button type="button" class="btn btn-danger btn-sm" data-del="teachers:${escapeHtml(t.id)}">Remove</button>
+        </div>
+      `).join("");
+
+      // Notices & Events
+      document.getElementById("admNoticesList").innerHTML = noticesRes.items.map((n) => `
+        <div style="padding:0.85rem;border-radius:12px;background:rgba(255,255,255,0.04);border:1px solid rgba(255,255,255,0.08);">
+          <div class="flex justify-between items-center gap-1">
+            <span class="badge ${n.isPublic !== false ? "badge-green" : "badge-amber"}">${n.isPublic !== false ? "Public" : "Internal"}</span>
+            <button type="button" class="btn btn-danger btn-sm" data-del="notices:${escapeHtml(n.id)}">Delete</button>
+          </div>
+          <strong class="block mt-1" style="display:block;margin-top:0.4rem;">${escapeHtml(n.title)}</strong>
+          <p class="text-xs text-muted" style="margin:0.2rem 0 0;">${escapeHtml(n.body || "")}</p>
+        </div>
+      `).join("");
+
+      document.getElementById("admEventsList").innerHTML = eventsRes.items.map((ev) => `
+        <div style="padding:0.85rem;border-radius:12px;background:rgba(255,255,255,0.04);border:1px solid rgba(255,255,255,0.08);">
+          <div class="flex justify-between items-center gap-1">
+            <span class="badge badge-teal">${escapeHtml(ev.date || "TBA")}</span>
+            <button type="button" class="btn btn-danger btn-sm" data-del="events:${escapeHtml(ev.id)}">Delete</button>
+          </div>
+          <strong style="display:block;margin-top:0.4rem;">${escapeHtml(ev.title)}</strong>
+          <p class="text-xs text-muted" style="margin:0.2rem 0 0;">${escapeHtml(ev.location || ev.venue || "")}</p>
+        </div>
+      `).join("");
+
+      // Admissions
+      document.getElementById("admInquiriesBody").innerHTML = admRes.items.map((a) => `
+        <tr>
+          <td><strong>${escapeHtml(a.studentName)}</strong></td>
+          <td>${escapeHtml(a.parentName)}</td>
+          <td>${escapeHtml(a.phone)}</td>
+          <td>${escapeHtml(a.classApplied)}</td>
+          <td class="text-xs text-muted">${escapeHtml(a.message || a.previousSchool || "—")}</td>
+          <td><span class="badge ${a.status === "approved" ? "badge-green" : a.status === "pending" ? "badge-amber" : "badge-blue"}">${escapeHtml(a.status)}</span></td>
+          <td class="flex gap-1">
+            <button type="button" class="btn btn-teal btn-sm" data-upd-adm="${escapeHtml(a.id)}:approved">Approve</button>
+            <button type="button" class="btn btn-danger btn-sm" data-del="admissions:${escapeHtml(a.id)}">Del</button>
+          </td>
+        </tr>
+      `).join("") || `<tr><td colspan="7" class="text-muted">No admission inquiries yet.</td></tr>`;
+
+      // Homework & Materials
+      document.getElementById("admHwList").innerHTML = hwRes.items.map((h) => `
+        <div style="padding:0.85rem;border-radius:12px;background:rgba(255,255,255,0.04);border:1px solid rgba(255,255,255,0.08);">
+          <div class="flex justify-between items-center"><span class="badge badge-gold">${escapeHtml(h.className)} · ${escapeHtml(h.subject)}</span><button type="button" class="btn btn-danger btn-sm" data-del="homework:${escapeHtml(h.id)}">Del</button></div>
+          <strong style="display:block;margin-top:0.35rem;">${escapeHtml(h.title)}</strong>
+          <div class="text-xs text-muted">Due: ${escapeHtml(h.dueDate || "—")}</div>
+        </div>
+      `).join("");
+
+      document.getElementById("admMatList").innerHTML = matRes.items.map((m) => `
+        <div style="padding:0.85rem;border-radius:12px;background:rgba(255,255,255,0.04);border:1px solid rgba(255,255,255,0.08);">
+          <div class="flex justify-between items-center"><span class="badge badge-blue">${escapeHtml(m.subject)} · ${escapeHtml(m.type || "Note")}</span><button type="button" class="btn btn-danger btn-sm" data-del="materials:${escapeHtml(m.id)}">Del</button></div>
+          <strong style="display:block;margin-top:0.35rem;">${escapeHtml(m.title)}</strong>
+        </div>
+      `).join("");
+
+      // Attendance
+      document.getElementById("admAttBody").innerHTML = attRes.items.map((a) => `
+        <tr>
+          <td class="font-mono">${escapeHtml(a.date)}</td>
+          <td>${escapeHtml(a.studentName || "Student")}</td>
+          <td>${escapeHtml(a.className || "—")}</td>
+          <td><span class="badge ${a.status === "Present" ? "badge-green" : a.status === "Late" ? "badge-amber" : "badge-red"}">${escapeHtml(a.status)}</span></td>
+          <td><button type="button" class="btn btn-danger btn-sm" data-del="attendance:${escapeHtml(a.id)}">Delete</button></td>
+        </tr>
+      `).join("");
+
+      // Results
+      document.getElementById("admResultsGrid").innerHTML = resRes.items.map((r) => `
+        <div class="card-dark">
+          <div class="flex justify-between items-center mb-1"><span class="badge badge-gold">${escapeHtml(r.className || "")}</span><button type="button" class="btn btn-danger btn-sm" data-del="results:${escapeHtml(r.id)}">Del</button></div>
+          <h3 class="font-display" style="font-size:1.25rem;">${escapeHtml(r.studentName)}</h3>
+          <div class="text-sm text-gold">${escapeHtml(r.examName)} · ${escapeHtml(r.percentage)}%</div>
+          <p class="text-xs text-muted mt-1" style="margin:0;">${escapeHtml(r.remarks || "")}</p>
+        </div>
+      `).join("");
+
+      // Fees
+      document.getElementById("admFeesBody").innerHTML = feesRes.items.map((f) => `
+        <tr>
+          <td><strong>${escapeHtml(f.studentName || "Student")}</strong></td>
+          <td>${escapeHtml(f.title)}</td>
+          <td>${formatCurrency(f.amount)}</td>
+          <td>${escapeHtml(f.dueDate || "—")}</td>
+          <td class="font-mono text-xs">${escapeHtml(f.receiptNo || "—")}</td>
+          <td><span class="badge ${f.status === "Paid" ? "badge-green" : "badge-amber"}">${escapeHtml(f.status)}</span></td>
+          <td class="flex gap-1">
+            ${f.status !== "Paid" ? `<button type="button" class="btn btn-teal btn-sm" data-mark-paid="${escapeHtml(f.id)}">Mark Paid</button>` : ""}
+            <button type="button" class="btn btn-danger btn-sm" data-del="fees:${escapeHtml(f.id)}">Del</button>
+          </td>
+        </tr>
+      `).join("");
+
+      // PTM & Feedback
+      document.getElementById("admPtmList").innerHTML = ptmRes.items.map((p) => `
+        <div style="padding:0.85rem;border-radius:12px;background:rgba(255,255,255,0.04);border:1px solid rgba(255,255,255,0.08);">
+          <div class="flex justify-between items-center"><span class="badge badge-gold">${escapeHtml(p.preferredDate)} · ${escapeHtml(p.timeSlot || "")}</span><span class="badge badge-teal">${escapeHtml(p.status)}</span></div>
+          <strong style="display:block;margin-top:0.35rem;">${escapeHtml(p.parentName)} (for ${escapeHtml(p.studentName)})</strong>
+          <div class="text-xs text-muted">📞 ${escapeHtml(p.phone)} · ${escapeHtml(p.reason || "General Meet")}</div>
+          <button type="button" class="btn btn-teal btn-sm mt-1" data-confirm-ptm="${escapeHtml(p.id)}">Confirm Slot</button>
+        </div>
+      `).join("") || `<p class="text-muted text-sm">No PTM requests yet.</p>`;
+
+      document.getElementById("admFbList").innerHTML = fbRes.items.map((f) => `
+        <div style="padding:0.85rem;border-radius:12px;background:rgba(255,255,255,0.04);border:1px solid rgba(255,255,255,0.08);">
+          <div class="flex justify-between items-center"><span class="badge badge-blue">${escapeHtml(f.category)}</span><span class="text-xs text-gold">${"⭐".repeat(Math.min(5, Number(f.rating || 5)))}</span></div>
+          <strong style="display:block;margin-top:0.35rem;">${escapeHtml(f.name)}</strong>
+          <p class="text-xs text-muted" style="margin:0.2rem 0 0;">${escapeHtml(f.message)}</p>
+        </div>
+      `).join("") || `<p class="text-muted text-sm">No feedback messages yet.</p>`;
+
+      // Settings form fill
+      const st = settingsRes.data;
+      document.getElementById("setName").value = st.schoolName || "";
+      document.getElementById("setAddr").value = st.address || "";
+      document.getElementById("setPhone").value = st.phone || "";
+      document.getElementById("setEmail").value = st.email || "";
+      document.getElementById("setUdise").value = st.udise || "";
+      document.getElementById("setPrincipal").value = st.principalName || "";
+      document.getElementById("setPrincipalMsg").value = st.principalMessage || "";
+
+      bindDynamicActions();
+    }
+
+    function bindDynamicActions() {
+      document.querySelectorAll("[data-del]").forEach((btn) => {
+        btn.addEventListener("click", async () => {
+          const [col, id] = btn.dataset.del.split(":");
+          try {
+            await deleteRecord(col, id, { allowDemoFallback: allowFallback() });
+            showToast("Record deleted.", "success");
+            loadAllAdminData();
+          } catch (err) {
+            showToast(formatFirebaseError(err), "error");
+          }
+        });
+      });
+
+      document.querySelectorAll("[data-upd-adm]").forEach((btn) => {
+        btn.addEventListener("click", async () => {
+          const [id, status] = btn.dataset.updAdm.split(":");
+          try {
+            await updateRecord("admissions", id, { status }, { allowDemoFallback: allowFallback() });
+            showToast(`Admission marked ${status}!`, "success");
+            loadAllAdminData();
+          } catch (err) {
+            showToast(formatFirebaseError(err), "error");
+          }
+        });
+      });
+
+      document.querySelectorAll("[data-mark-paid]").forEach((btn) => {
+        btn.addEventListener("click", async () => {
+          const receiptNo = `DPS-RCP-${Math.floor(1000 + Math.random() * 9000)}`;
+          try {
+            await updateRecord("fees", btn.dataset.markPaid, { status: "Paid", receiptNo }, { allowDemoFallback: allowFallback() });
+            showToast(`Marked Paid! Receipt: ${receiptNo}`, "success");
+            loadAllAdminData();
+          } catch (err) {
+            showToast(formatFirebaseError(err), "error");
+          }
+        });
+      });
+
+      document.querySelectorAll("[data-confirm-ptm]").forEach((btn) => {
+        btn.addEventListener("click", async () => {
+          try {
+            await updateRecord("ptmRequests", btn.dataset.confirmPtm, { status: "confirmed" }, { allowDemoFallback: allowFallback() });
+            showToast("PTM slot confirmed!", "success");
+            loadAllAdminData();
+          } catch (err) {
+            showToast(formatFirebaseError(err), "error");
+          }
+        });
+      });
+    }
+
+    // Add Student Modal
+    document.getElementById("addStudentBtn").addEventListener("click", () => {
+      openModal("Add New Student", `
+        <form id="mStuForm" class="form-grid">
+          <div class="form-group"><label class="form-label">Full Name *</label><input class="form-control" name="name" required /></div>
+          <div class="form-group"><label class="form-label">Roll No *</label><input class="form-control" name="rollNo" required placeholder="DPS-26-0810" /></div>
+          <div class="form-group"><label class="form-label">Class *</label><input class="form-control" name="className" required value="Class VIII" /></div>
+          <div class="form-group"><label class="form-label">Section</label><input class="form-control" name="section" value="A" /></div>
+          <div class="form-group"><label class="form-label">Parent Name</label><input class="form-control" name="parentName" /></div>
+          <div class="form-group"><label class="form-label">Phone</label><input class="form-control" name="phone" pattern="[0-9+\\-\\s()]{7,20}" placeholder="9839000000" /></div>
+          <div class="form-group"><label class="form-label">Student Firebase UID (opt.)</label><input class="form-control" name="uid" /></div>
+          <div class="form-group"><label class="form-label">Parent Firebase UID (opt.)</label><input class="form-control" name="parentUid" /></div>
+          <div class="form-group full"><button class="btn btn-gold" type="submit">Save Student</button></div>
+        </form>
+      `);
+      document.getElementById("mStuForm").addEventListener("submit", async (e) => {
+        e.preventDefault();
+        const fd = new FormData(e.target);
+        const data = Object.fromEntries([...fd.entries()].filter(([, v]) => String(v).trim() !== ""));
+        data.status = "Active";
+        try {
+          await createRecord("students", data, { allowDemoFallback: allowFallback() });
+          closeModal(); showToast("Student added!", "success"); loadAllAdminData();
+        } catch (err) { showToast(formatFirebaseError(err), "error"); }
+      });
+    });
+
+    // Add Teacher Modal
+    document.getElementById("addTeacherBtn").addEventListener("click", () => {
+      openModal("Add Faculty Member", `
+        <form id="mTchForm" class="form-grid">
+          <div class="form-group"><label class="form-label">Name *</label><input class="form-control" name="name" required /></div>
+          <div class="form-group"><label class="form-label">Designation</label><input class="form-control" name="designation" value="Faculty" /></div>
+          <div class="form-group"><label class="form-label">Subject</label><input class="form-control" name="subject" required /></div>
+          <div class="form-group"><label class="form-label">Qualification</label><input class="form-control" name="qualification" placeholder="M.Sc., B.Ed." /></div>
+          <div class="form-group"><label class="form-label">Experience</label><input class="form-control" name="experience" placeholder="8 yrs" /></div>
+          <div class="form-group full"><label class="form-label">Short Bio</label><textarea class="form-control" name="bio"></textarea></div>
+          <div class="form-group full"><button class="btn btn-gold" type="submit">Add Faculty</button></div>
+        </form>
+      `);
+      document.getElementById("mTchForm").addEventListener("submit", async (e) => {
+        e.preventDefault();
+        const data = Object.fromEntries(new FormData(e.target).entries());
+        try {
+          await createRecord("teachers", data, { allowDemoFallback: allowFallback() });
+          closeModal(); showToast("Faculty added!", "success"); loadAllAdminData();
+        } catch (err) { showToast(formatFirebaseError(err), "error"); }
+      });
+    });
+
+    // Post Notice Modal
+    document.getElementById("addNoticeBtn").addEventListener("click", () => {
+      openModal("Publish Notice / Circular", `
+        <form id="mNtcForm" class="form-grid" style="grid-template-columns:1fr;">
+          <div class="form-group"><label class="form-label">Title *</label><input class="form-control" name="title" required /></div>
+          <div class="grid-2" style="gap:0.8rem;">
+            <div class="form-group"><label class="form-label">Category</label><select class="form-control" name="category"><option>Circular</option><option>Admissions</option><option>Parents</option><option>Exams</option><option>Holiday</option></select></div>
+            <div class="form-group"><label class="form-label">Visibility</label><select class="form-control" name="isPublic"><option value="true">Public (Main Site + All)</option><option value="false">Signed-in Portals Only</option></select></div>
+          </div>
+          <div class="form-group"><label class="form-label">Details *</label><textarea class="form-control" name="body" required></textarea></div>
+          <button class="btn btn-gold" type="submit">Publish Notice</button>
+        </form>
+      `);
+      document.getElementById("mNtcForm").addEventListener("submit", async (e) => {
+        e.preventDefault();
+        const fd = new FormData(e.target);
+        try {
+          await createRecord("notices", {
+            title: fd.get("title"), category: fd.get("category"),
+            isPublic: fd.get("isPublic") === "true", pinned: false, body: fd.get("body")
+          }, { allowDemoFallback: allowFallback() });
+          closeModal(); showToast("Notice published!", "success"); loadAllAdminData();
+        } catch (err) { showToast(formatFirebaseError(err), "error"); }
+      });
+    });
+
+    // Add Event Modal
+    document.getElementById("addEventBtn").addEventListener("click", () => {
+      openModal("Add School Event", `
+        <form id="mEvtForm" class="form-grid">
+          <div class="form-group full"><label class="form-label">Event Title *</label><input class="form-control" name="title" required /></div>
+          <div class="form-group"><label class="form-label">Date *</label><input class="form-control" name="date" type="date" required /></div>
+          <div class="form-group"><label class="form-label">Category</label><select class="form-control" name="category"><option>Academic</option><option>Celebration</option><option>Sports</option><option>Cultural</option></select></div>
+          <div class="form-group full"><label class="form-label">Location</label><input class="form-control" name="location" value="DPS Campus Courtyard" /></div>
+          <div class="form-group full"><label class="form-label">Description</label><textarea class="form-control" name="description"></textarea></div>
+          <div class="form-group full"><button class="btn btn-teal" type="submit">Add Event</button></div>
+        </form>
+      `);
+      document.getElementById("mEvtForm").addEventListener("submit", async (e) => {
+        e.preventDefault();
+        const data = Object.fromEntries(new FormData(e.target).entries());
+        try {
+          await createRecord("events", data, { allowDemoFallback: allowFallback() });
+          closeModal(); showToast("Event added!", "success"); loadAllAdminData();
+        } catch (err) { showToast(formatFirebaseError(err), "error"); }
+      });
+    });
+
+    // Homework Modal
+    document.getElementById("addHwBtn").addEventListener("click", () => {
+      openModal("Assign Homework", `
+        <form id="mHwForm" class="form-grid">
+          <div class="form-group full"><label class="form-label">Title *</label><input class="form-control" name="title" required /></div>
+          <div class="form-group"><label class="form-label">Subject</label><input class="form-control" name="subject" required /></div>
+          <div class="form-group"><label class="form-label">Class</label><input class="form-control" name="className" value="Class VIII" /></div>
+          <div class="form-group"><label class="form-label">Due Date</label><input class="form-control" name="dueDate" type="date" required /></div>
+          <div class="form-group"><label class="form-label">Teacher</label><input class="form-control" name="teacherName" /></div>
+          <div class="form-group full"><label class="form-label">Instructions</label><textarea class="form-control" name="description"></textarea></div>
+          <div class="form-group full"><button class="btn btn-gold" type="submit">Publish Homework</button></div>
+        </form>
+      `);
+      document.getElementById("mHwForm").addEventListener("submit", async (e) => {
+        e.preventDefault();
+        const data = Object.fromEntries(new FormData(e.target).entries());
+        try {
+          await createRecord("homework", data, { allowDemoFallback: allowFallback() });
+          closeModal(); showToast("Homework assigned!", "success"); loadAllAdminData();
+        } catch (err) { showToast(formatFirebaseError(err), "error"); }
+      });
+    });
+
+    // Material Modal
+    document.getElementById("addMatBtn").addEventListener("click", () => {
+      openModal("Add Study Material", `
+        <form id="mMatForm" class="form-grid">
+          <div class="form-group full"><label class="form-label">Title *</label><input class="form-control" name="title" required /></div>
+          <div class="form-group"><label class="form-label">Subject</label><input class="form-control" name="subject" required /></div>
+          <div class="form-group"><label class="form-label">Type</label><select class="form-control" name="type"><option>PDF Guide</option><option>Slides</option><option>Workbook</option><option>E-Book</option></select></div>
+          <div class="form-group full"><label class="form-label">HTTPS Link (Optional)</label><input class="form-control" name="url" type="url" placeholder="https://..." /></div>
+          <div class="form-group full"><label class="form-label">Description</label><textarea class="form-control" name="description"></textarea></div>
+          <div class="form-group full"><button class="btn btn-teal" type="submit">Save Material</button></div>
+        </form>
+      `);
+      document.getElementById("mMatForm").addEventListener("submit", async (e) => {
+        e.preventDefault();
+        const data = Object.fromEntries([...new FormData(e.target).entries()].filter(([, v]) => String(v).trim() !== ""));
+        try {
+          await createRecord("materials", data, { allowDemoFallback: allowFallback() });
+          closeModal(); showToast("Study material added!", "success"); loadAllAdminData();
+        } catch (err) { showToast(formatFirebaseError(err), "error"); }
+      });
+    });
+
+    // Attendance quick form
+    document.getElementById("markAttForm").addEventListener("submit", async (e) => {
+      e.preventDefault();
+      try {
+        await createRecord("attendance", {
+          studentName: document.getElementById("attStuName").value.trim(),
+          studentUid: document.getElementById("attStuUid").value.trim(),
+          className: "Class VIII",
+          date: document.getElementById("attDate").value,
+          status: document.getElementById("attStatus").value
+        }, { allowDemoFallback: allowFallback() });
+        showToast("Attendance saved!", "success");
+        loadAllAdminData();
+      } catch (err) { showToast(formatFirebaseError(err), "error"); }
+    });
+
+    // Result Modal
+    document.getElementById("addResultBtn").addEventListener("click", () => {
+      openModal("Publish Exam Result", `
+        <form id="mResForm" class="form-grid">
+          <div class="form-group"><label class="form-label">Student Name *</label><input class="form-control" name="studentName" required /></div>
+          <div class="form-group"><label class="form-label">Student UID (opt.)</label><input class="form-control" name="studentUid" /></div>
+          <div class="form-group"><label class="form-label">Class</label><input class="form-control" name="className" value="Class VIII - A" /></div>
+          <div class="form-group"><label class="form-label">Exam Name *</label><input class="form-control" name="examName" value="Annual Examination 2026–27" required /></div>
+          <div class="form-group"><label class="form-label">Percentage (0–100) *</label><input class="form-control" name="percentage" type="number" step="0.1" min="0" max="100" required /></div>
+          <div class="form-group full"><label class="form-label">Remarks</label><input class="form-control" name="remarks" placeholder="Excellent dedication!" /></div>
+          <div class="form-group full"><button class="btn btn-gold" type="submit">Publish Result</button></div>
+        </form>
+      `);
+      document.getElementById("mResForm").addEventListener("submit", async (e) => {
+        e.preventDefault();
+        const fd = new FormData(e.target);
+        const pct = Number(fd.get("percentage"));
+        try {
+          await createRecord("results", {
+            studentName: fd.get("studentName"),
+            studentUid: fd.get("studentUid") || "",
+            className: fd.get("className"),
+            examName: fd.get("examName"),
+            percentage: pct,
+            subjects: [
+              { subject: "Mathematics", marks: Math.round(pct), max: 100 },
+              { subject: "Science", marks: Math.min(100, Math.round(pct + 1)), max: 100 },
+              { subject: "English", marks: Math.max(0, Math.round(pct - 2)), max: 100 }
+            ],
+            remarks: fd.get("remarks") || ""
+          }, { allowDemoFallback: allowFallback() });
+          closeModal(); showToast("Result published!", "success"); loadAllAdminData();
+        } catch (err) { showToast(formatFirebaseError(err), "error"); }
+      });
+    });
+
+    // Fee Modal
+    document.getElementById("addFeeBtn").addEventListener("click", () => {
+      openModal("Issue Fee Invoice", `
+        <form id="mFeeForm" class="form-grid">
+          <div class="form-group"><label class="form-label">Student Name *</label><input class="form-control" name="studentName" required /></div>
+          <div class="form-group"><label class="form-label">Student UID (opt.)</label><input class="form-control" name="studentUid" /></div>
+          <div class="form-group full"><label class="form-label">Fee Title *</label><input class="form-control" name="title" required placeholder="Quarter 4 Tuition + Transport" /></div>
+          <div class="form-group"><label class="form-label">Amount (₹) *</label><input class="form-control" name="amount" type="number" min="1" required /></div>
+          <div class="form-group"><label class="form-label">Due Date</label><input class="form-control" name="dueDate" type="date" required /></div>
+          <div class="form-group full"><button class="btn btn-gold" type="submit">Create Invoice</button></div>
+        </form>
+      `);
+      document.getElementById("mFeeForm").addEventListener("submit", async (e) => {
+        e.preventDefault();
+        const fd = new FormData(e.target);
+        try {
+          await createRecord("fees", {
+            studentName: fd.get("studentName"),
+            studentUid: fd.get("studentUid") || "",
+            title: fd.get("title"),
+            amount: Number(fd.get("amount")),
+            dueDate: fd.get("dueDate"),
+            status: "Pending",
+            receiptNo: ""
+          }, { allowDemoFallback: allowFallback() });
+          closeModal(); showToast("Fee invoice created!", "success"); loadAllAdminData();
+        } catch (err) { showToast(formatFirebaseError(err), "error"); }
+      });
+    });
+
+    // School Settings Save
+    document.getElementById("schoolSettingsForm").addEventListener("submit", async (e) => {
+      e.preventDefault();
+      try {
+        await saveSchoolSettings({
+          schoolName: document.getElementById("setName").value.trim(),
+          address: document.getElementById("setAddr").value.trim(),
+          phone: document.getElementById("setPhone").value.trim(),
+          email: document.getElementById("setEmail").value.trim(),
+          udise: document.getElementById("setUdise").value.trim(),
+          principalName: document.getElementById("setPrincipal").value.trim(),
+          principalMessage: document.getElementById("setPrincipalMsg").value.trim()
+        });
+        showToast("School settings saved!", "success");
+      } catch (err) { showToast(formatFirebaseError(err), "error"); }
+    });
+
+    document.getElementById("copyAdmUidBtn").addEventListener("click", async () => {
+      const val = document.getElementById("admMyUid").value;
+      if (!val || val.startsWith("Not")) return showToast("Sign in first!", "warning");
+      await navigator.clipboard.writeText(val);
+      showToast("Admin UID copied!", "success");
+    });
+
+    document.getElementById("seedFirestoreBtn").addEventListener("click", async () => {
+      try {
+        const count = await seedAllSampleDataToFirestore();
+        showToast(`Seeded ${count} documents into Firestore chat-7c5d9!`, "success", 5000);
+        loadAllAdminData();
+      } catch (err) {
+        showToast(formatFirebaseError(err), "error", 5500);
+      }
+    });
+
+    initAuthWatcher((user, profile) => {
+      currentUser = user;
+      isAdminUser = Boolean(profile?.role === "admin" || profile?.isAdminDoc);
+      if (user) {
+        isDemo = false;
+        showPortal();
+      } else if (!isDemo) {
+        document.getElementById("adminPortalShell").style.display = "none";
+        document.getElementById("adminAuthScreen").style.display = "grid";
+      }
+    });
+  </script>
+</body>
+</html>
